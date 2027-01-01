@@ -75,6 +75,22 @@ test('team member cannot be removed by non owners', function () {
         ->assertForbidden();
 });
 
+test('team owner cannot be removed', function () {
+    $owner = User::factory()->create();
+    $team = Team::factory()->create();
+
+    $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+
+    $this->actingAs($owner);
+
+    Livewire::test('pages::teams.remove-member-modal', ['team' => $team])
+        ->set('memberId', $owner->id)
+        ->call('removeMember')
+        ->assertForbidden();
+
+    expect($owner->fresh()->belongsToTeam($team))->toBeTrue();
+});
+
 test('removed members current team is set to personal team', function () {
     $owner = User::factory()->create();
     $member = User::factory()->create();
@@ -94,4 +110,36 @@ test('removed members current team is set to personal team', function () {
         ->assertHasNoErrors();
 
     expect($member->fresh()->current_team_id)->toEqual($personalTeam->id);
+});
+
+test('team member cannot be promoted to owner', function () {
+    $owner = User::factory()->create();
+    $member = User::factory()->create();
+    $team = Team::factory()->create();
+
+    $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+    $team->members()->attach($member, ['role' => TeamRole::Member->value]);
+
+    $this->actingAs($owner);
+
+    Livewire::test('pages::teams.edit', ['team' => $team])
+        ->call('updateMember', $member->id, TeamRole::Owner->value)
+        ->assertHasErrors(['role']);
+
+    expect($member->fresh()->teamRole($team))->toBe(TeamRole::Member);
+});
+
+test('team owner role cannot be changed', function () {
+    $owner = User::factory()->create();
+    $team = Team::factory()->create();
+
+    $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+
+    $this->actingAs($owner);
+
+    Livewire::test('pages::teams.edit', ['team' => $team])
+        ->call('updateMember', $owner->id, TeamRole::Member->value)
+        ->assertForbidden();
+
+    expect($owner->fresh()->teamRole($team))->toBe(TeamRole::Owner);
 });

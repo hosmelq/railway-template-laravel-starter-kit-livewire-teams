@@ -197,3 +197,24 @@ test('expired invitations cannot be accepted', function () {
 
     expect($invitedUser->fresh()->belongsToTeam($team))->toBeFalse();
 });
+
+test('owner invitations cannot be created', function () {
+    Notification::fake();
+
+    $owner = User::factory()->create();
+    $admin = User::factory()->create();
+    $team = Team::factory()->create();
+
+    $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+    $team->members()->attach($admin, ['role' => TeamRole::Admin->value]);
+
+    $this->actingAs($admin);
+
+    Livewire::test('pages::teams.invite-member-modal', ['team' => $team])
+        ->set('inviteEmail', 'invited@example.com')
+        ->set('inviteRole', TeamRole::Owner->value)
+        ->call('createInvitation')
+        ->assertHasErrors(['inviteRole']);
+
+    $this->assertDatabaseMissing('team_invitations', ['email' => 'invited@example.com']);
+});
